@@ -28,6 +28,8 @@ PRIZES = {
 }
 TASHKENT = timezone(timedelta(hours=5))
 PLATE = re.compile(r"\d{2}(?:[A-Z]\d{3}[A-Z]{2}|\d{3}[A-Z]{3})")
+# Avtoraqam boshidagi shu va undan kichik kodlar (01-10) aksiyada qatnashmaydi.
+EXCLUDED_UP_TO = 10
 CYRILLIC = str.maketrans("АВЕКМНОРСТУХ", "ABEKMHOPCTYX")
 CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 
@@ -163,7 +165,9 @@ def clean(data):
 
     plate = re.sub(r"[\s-]", "", str(data.get("plate") or "")).upper().translate(CYRILLIC)
     if not PLATE.fullmatch(plate) or not plate.isascii():
-        errors["plate"] = "Avtoraqamni to‘liq kiriting: 01 A 123 BC yoki 01 123 ABC"
+        errors["plate"] = "Avtoraqamni to‘liq kiriting: 30 A 123 BC yoki 30 123 ABC"
+    elif int(plate[:2]) <= EXCLUDED_UP_TO:
+        errors["plate"] = "01 dan 10 gacha boshlanadigan avtoraqamlar bu aksiyada ishtirok etmaydi."
 
     # Mijoz muddatni o'z so'zi bilan yozadi; aniq sana bo'lsa, saralash uchun alohida ham saqlanadi.
     note, end = None, None

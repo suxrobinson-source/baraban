@@ -4,7 +4,7 @@ const gift = $("gift");
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const CARD = { free: ["100%", "chegirma"], discount20: ["20%", "chegirma"], voucher: ["35 000", "so‘mlik vaucher"], aroma: ["Aromat", "mashinangizga"] };
 const NOTE = {
-  free: "1 yillik cheklangan polis bepul. Yuk avtomobiliga 160 000 so‘m qoplanadi.",
+  free: "1 yillik cheklangan polis bepul. Yuk mashinasida 160 000 so‘mdan ortig‘i sizdan.",
   discount20: "Avtosug‘urta polisini 20% arzonroq olasiz.",
   voucher: "Avtosug‘urta xarid qilsangiz, 35 000 so‘m chegiriladi. Naqd pulga almashtirilmaydi.",
   aroma: "Avtomobilingiz uchun xushbo‘y aromat.",

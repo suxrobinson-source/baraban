@@ -36,7 +36,7 @@ def tearDownModule():
 
 
 def body(i, **extra):
-    return {"phone": f"90{i:07d}", "plate": f"01A{i:03d}BC",
+    return {"phone": f"90{i:07d}", "plate": f"30A{i:03d}BC",
             "insurance_end": "2027-03-01", **extra}
 
 
@@ -82,7 +82,7 @@ class SiteTest(unittest.TestCase):
     def test_one_spin_per_phone_and_plate(self):
         first = spin(body(1))
         self.assertEqual(spin(body(1)).json, first.json)
-        self.assertEqual(spin(body(1, plate="01A999BC")).status_code, 409)
+        self.assertEqual(spin(body(1, plate="30A999BC")).status_code, 409)
         self.assertEqual(spin(body(1, phone="901111111")).status_code, 409)
         self.assertEqual(sum(site.remaining().values()), 202)
 
@@ -106,9 +106,17 @@ class SiteTest(unittest.TestCase):
         self.assertEqual(r.status_code, 422)
         self.assertEqual(set(r.json["errors"]), {"phone", "plate"})
         self.assertEqual(spin([1]).status_code, 400)
-        self.assertEqual(spin(body(2, plate="01 а 123 вс")).status_code, 200)
-        self.assertEqual(spin(body(3, plate="01 123 abc", phone="+998 90 555 44 33",
+        self.assertEqual(spin(body(2, plate="30 а 123 вс")).status_code, 200)
+        self.assertEqual(spin(body(3, plate="30 123 abc", phone="+998 90 555 44 33",
                                    insurance_end="", uninsured=True)).status_code, 200)
+
+    def test_plates_01_to_10_do_not_take_part(self):
+        for i in range(1, 11):
+            for plate in (f"{i:02d}A123BC", f"{i:02d} 123 ABC"):
+                r = spin(body(i, plate=plate), plate)
+                self.assertEqual((r.status_code, list(r.json["errors"])), (422, ["plate"]))
+        self.assertEqual(sum(site.remaining().values()), 203)
+        self.assertEqual(spin(body(1, plate="11A123BC")).status_code, 200)
 
     def test_free_text_insurance_end(self):
         for i, text in enumerate(["15.02.2027", "2 oydan keyin", "=1+1", "500000"], 1):
@@ -133,7 +141,7 @@ class SiteTest(unittest.TestCase):
         self.assertEqual(c.get("/admin/mijozlar.csv", auth=("a", "xato")).status_code, 401)
         spin(body(5))
         ok = ("admin", "test-parol")
-        self.assertIn("01A005BC", c.get("/admin", auth=ok).text)
+        self.assertIn("30A005BC", c.get("/admin", auth=ok).text)
         self.assertIn("998900000005", c.get("/admin/mijozlar.csv", auth=ok).text)
         url = f"/admin/berildi/{site.leads()[0]['id']}"
         self.assertEqual(c.post(url, auth=ok).status_code, 403)
@@ -150,7 +158,7 @@ class SiteTest(unittest.TestCase):
             while site.notify_next():
                 pass
         self.assertEqual(len(sent), 2)
-        for part in ("+998900000001", "01A001BC", "fevral <b>", "YY-"):
+        for part in ("+998900000001", "30A001BC", "fevral <b>", "YY-"):
             self.assertIn(part, sent[0])
         self.assertIn("+998900000002", sent[1])
 

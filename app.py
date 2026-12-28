@@ -14,10 +14,10 @@ from flask import Flask, Response, jsonify, redirect, render_template, request
 from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
 
-# Sovg'a chiptalari. 100% chegirma ketma-ket har 30 ishtirokchidan bittasiga tasodifiy
+# Sovg'a chiptalari. 100% chegirma ketma-ket har 10 ishtirokchidan bittasiga tasodifiy
 # chiqadi; qolganlar 20% chegirma, vaucher va aromatdan qolgan soniga mos ehtimol bilan oladi.
 # Son oshirilsa, keyingi ishga tushishda yetishmagan chiptalar qo'shiladi (kamaytirish ta'sir qilmaydi).
-FREE_EVERY = 30
+FREE_EVERY = 10
 PRIZES = {
     "discount20": {"title": "20% chegirma", "count": 50},
     "voucher": {"title": "35 000 so‘mlik vaucher", "count": 50},
@@ -175,7 +175,7 @@ class SoldOut(Exception):
 
 
 def free_turn(db):
-    """Shu ishtirokchiga 100% chegirma tushadimi: 30 talik guruhda har kimning imkoni 1/30."""
+    """Shu ishtirokchiga 100% chegirma tushadimi: 10 talik guruhda har kimning imkoni 1/10."""
     given = db.execute("SELECT count(*) AS n FROM tickets WHERE entry_id IS NOT NULL").fetchone()["n"]
     place = given % FREE_EVERY
     group = db.execute("SELECT prize FROM tickets WHERE entry_id IS NOT NULL "
@@ -189,7 +189,7 @@ def draw(entry):
     """Ishtirokchini yozadi va chipta beradi; ikkalasi bitta tranzaksiyada."""
     code = "YY-" + "".join(secrets.choice(CODE_CHARS) for _ in range(6))
     with pool.connection() as db:
-        # Navbat: 30 talik guruhni to'g'ri sanash uchun chiptalar birma-bir beriladi.
+        # Navbat: 10 talik guruhni to'g'ri sanash uchun chiptalar birma-bir beriladi.
         db.execute("SELECT pg_advisory_xact_lock(74)")
         row = db.execute(
             "INSERT INTO entries (phone, plate, insurance_end, insurance_note, code) "

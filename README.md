@@ -2,7 +2,7 @@
 
 Mijoz 3D qutini ochadi, telefon va avtoraqamini kiritadi, sovg'asini ko'radi va kodni rasmga saqlaydi. Jami 203 ta chipta bor:
 50 ta 20% chegirma, 50 ta 35 000 so'mlik vaucher, 100 ta aromat, 3 ta 100% chegirma. Sovg'ani server tanlaydi:
-100% chegirma har 30 ishtirokchidan bittasiga chiqadi (`FREE_EVERY`).
+100% chegirma har 10 ishtirokchidan bittasiga chiqadi (`FREE_EVERY`).
 
 - Sayt: `/`
 - Mijozlar ro'yxati: `/admin` (login: istalgan so'z, parol: `ADMIN_PASSWORD`)

@@ -59,12 +59,12 @@ class SiteTest(unittest.TestCase):
         self.assertEqual(len(site.leads()), 203)
         self.assertIn("tarqatib", site.app.test_client().get("/").text)
 
-    def test_one_free_policy_in_every_30(self):
-        for start in (0, 30, 60):
-            prizes = [spin(body(i), str(i)).json["prize"] for i in range(start, start + 30)]
+    def test_one_free_policy_in_every_10(self):
+        for start in (0, 10, 20):
+            prizes = [spin(body(i), str(i)).json["prize"] for i in range(start, start + 10)]
             self.assertEqual(prizes.count("free"), 1)
         self.assertEqual(site.remaining()["free"], 0)
-        rest = [spin(body(i), str(i)).json["prize"] for i in range(90, 120)]
+        rest = [spin(body(i), str(i)).json["prize"] for i in range(30, 60)]
         self.assertNotIn("free", rest)
 
     def test_free_place_is_uniform(self):
@@ -73,9 +73,9 @@ class SiteTest(unittest.TestCase):
             def execute(self, sql, args=None): return self
             def fetchone(self): return {"n": self.n}
             def fetchall(self): return []
-        hits = Counter(next(k for k in range(30) if site.free_turn(Fake(k))) for _ in range(6000))
-        self.assertEqual(len(hits), 30)
-        self.assertTrue(all(120 < n < 290 for n in hits.values()), hits)
+        hits = Counter(next(k for k in range(10) if site.free_turn(Fake(k))) for _ in range(6000))
+        self.assertEqual(len(hits), 10)
+        self.assertTrue(all(450 < n < 750 for n in hits.values()), hits)
 
     def test_one_spin_per_phone_and_plate(self):
         first = spin(body(1))

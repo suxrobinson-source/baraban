@@ -1,7 +1,8 @@
-# Avtosug'urta barabani
+# Avtosug'urta sovg'a qutisi
 
-Mijoz formani to'ldiradi, baraban aylanadi va sovg'a kodi chiqadi. Barabanda 73 ta chipta bor:
-50 ta 20% chegirma, 20 ta aromat, 3 ta 100% chegirma. Sovg'ani server tanlaydi.
+Mijoz 3D qutini ochadi, telefon va avtoraqamini kiritadi, sovg'asini ko'radi va kodni rasmga saqlaydi. Jami 203 ta chipta bor:
+50 ta 20% chegirma, 50 ta 35 000 so'mlik vaucher, 100 ta aromat, 3 ta 100% chegirma. Sovg'ani server tanlaydi:
+100% chegirma har 30 ishtirokchidan bittasiga chiqadi (`FREE_EVERY`).
 
 - Sayt: `/`
 - Mijozlar ro'yxati: `/admin` (login: istalgan so'z, parol: `ADMIN_PASSWORD`)
@@ -15,6 +16,11 @@ Mijoz formani to'ldiradi, baraban aylanadi va sovg'a kodi chiqadi. Barabanda 73 
 | `BRAND_NAME` | Biznesingiz nomi |
 | `CONTACT_PHONE` | Aloqa raqami, masalan `+998 90 123 45 67` |
 
+## Brend
+
+- Logotip: `static/logo.svg` yoki `static/logo.png`
+- Ranglar: `static/style.css` boshidagi `:root` qatori
+
 ## Heroku'da ishga tushirish
 
 1. dashboard.heroku.com → New → Create new app.
@@ -23,7 +29,7 @@ Mijoz formani to'ldiradi, baraban aylanadi va sovg'a kodi chiqadi. Barabanda 73 
 4. Deploy → GitHub → repozitoriyni ulang → Deploy Branch (`main`).
 5. Resources bo'limida `web` yoqilganini tekshiring. Bitta dyno ishlating.
 
-Sovg'alar soni (`app.py`, `PRIZES`) faqat baza birinchi marta yaratilganda o'qiladi.
+Sovg'alar soni (`app.py`, `PRIZES`) oshirilsa, qayta deploydan keyin yetishmagani qo'shiladi.
 Reklamadan oldin saytni sinasangiz, sinov yozuvi ham bitta sovg'ani band qiladi. Uni bo'shatish:
 
 ```sql

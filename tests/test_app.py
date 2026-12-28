@@ -35,7 +35,7 @@ def tearDownModule():
 
 def body(i, **extra):
     return {"phone": f"90{i:07d}", "plate": f"01A{i:03d}BC",
-            "insurance_end": "2027-03-01", "consent": True, **extra}
+            "insurance_end": "2027-03-01", **extra}
 
 
 def spin(data, ip="1"):
@@ -52,33 +52,74 @@ class SiteTest(unittest.TestCase):
 
     def test_concurrent_draw_gives_exact_prizes(self):
         with ThreadPoolExecutor(20) as ex:
-            res = list(ex.map(lambda i: spin(body(i), str(i)), range(100)))
-        self.assertEqual(Counter(r.status_code for r in res), {200: 73, 410: 27})
+            res = list(ex.map(lambda i: spin(body(i), str(i)), range(230)))
+        self.assertEqual(Counter(r.status_code for r in res), {200: 203, 410: 27})
         self.assertEqual(Counter(r.json["prize"] for r in res if r.status_code == 200),
-                         {"discount20": 50, "aroma": 20, "free": 3})
-        self.assertEqual(len(site.leads()), 73)
+                         {"discount20": 50, "voucher": 50, "aroma": 100, "free": 3})
+        self.assertEqual(len(site.leads()), 203)
         self.assertIn("tarqatib", site.app.test_client().get("/").text)
+
+    def test_one_free_policy_in_every_30(self):
+        for start in (0, 30, 60):
+            prizes = [spin(body(i), str(i)).json["prize"] for i in range(start, start + 30)]
+            self.assertEqual(prizes.count("free"), 1)
+        self.assertEqual(site.remaining()["free"], 0)
+        rest = [spin(body(i), str(i)).json["prize"] for i in range(90, 120)]
+        self.assertNotIn("free", rest)
+
+    def test_free_place_is_uniform(self):
+        class Fake:
+            def __init__(self, n): self.n = n
+            def execute(self, sql, args=None): return self
+            def fetchone(self): return {"n": self.n}
+            def fetchall(self): return []
+        hits = Counter(next(k for k in range(30) if site.free_turn(Fake(k))) for _ in range(6000))
+        self.assertEqual(len(hits), 30)
+        self.assertTrue(all(120 < n < 290 for n in hits.values()), hits)
 
     def test_one_spin_per_phone_and_plate(self):
         first = spin(body(1))
         self.assertEqual(spin(body(1)).json, first.json)
         self.assertEqual(spin(body(1, plate="01A999BC")).status_code, 409)
         self.assertEqual(spin(body(1, phone="901111111")).status_code, 409)
-        self.assertEqual(sum(site.remaining().values()), 72)
+        self.assertEqual(sum(site.remaining().values()), 202)
 
     def test_same_person_double_click(self):
         with ThreadPoolExecutor(10) as ex:
             res = list(ex.map(lambda _: spin(body(1)), range(10)))
         self.assertEqual(len({r.json["code"] for r in res}), 1)
 
+    def test_restart_adds_only_missing_tickets(self):
+        spin(body(1))
+        with site.pool.connection() as db:
+            db.execute("DELETE FROM tickets WHERE id IN (SELECT id FROM tickets "
+                       "WHERE prize = 'aroma' AND entry_id IS NULL LIMIT 80)")
+        site.init_db()
+        site.init_db()
+        self.assertEqual(sum(site.remaining().values()), 202)
+        self.assertEqual(len(site.leads()), 1)
+
     def test_validation(self):
-        r = spin({"phone": "12", "plate": "XX", "insurance_end": "ertaga"})
+        r = spin({"phone": "12", "plate": "XX", "insurance_end": "  "})
         self.assertEqual(r.status_code, 422)
-        self.assertEqual(set(r.json["errors"]), {"phone", "plate", "insurance_end", "consent"})
+        self.assertEqual(set(r.json["errors"]), {"phone", "plate"})
         self.assertEqual(spin([1]).status_code, 400)
         self.assertEqual(spin(body(2, plate="01 а 123 вс")).status_code, 200)
         self.assertEqual(spin(body(3, plate="01 123 abc", phone="+998 90 555 44 33",
                                    insurance_end="", uninsured=True)).status_code, 200)
+
+    def test_free_text_insurance_end(self):
+        for i, text in enumerate(["15.02.2027", "2 oydan keyin", "=1+1", "500000"], 1):
+            self.assertEqual(spin(body(i, insurance_end=text)).status_code, 200)
+        rows = {r["insurance_note"]: r["insurance_end"] for r in site.leads()}
+        self.assertEqual(str(rows["15.02.2027"]), "2027-02-15")
+        self.assertIsNone(rows["2 oydan keyin"])
+        self.assertEqual(spin(body(5, insurance_end="")).status_code, 200)
+        self.assertEqual(spin(body(6, uninsured=True)).status_code, 200)
+        self.assertEqual({r["phone"][-1]: site.ends(r) for r in site.leads() if r["phone"][-1] in "56"},
+                         {"5": "yozmagan", "6": "sug'urtasi yo'q"})
+        out = site.app.test_client().get("/admin/mijozlar.csv", auth=("a", "test-parol")).text
+        self.assertIn(";'=1+1;", out)
 
     def test_rate_limit(self):
         codes = [spin({}, "9").status_code for _ in range(31)]

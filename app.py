@@ -1,4 +1,4 @@
-"""Avtosug'urta aksiyasi: forma, baraban va mijozlar ro'yxati."""
+"""Avtosug'urta aksiyasi: forma, sovg'a qutisi va mijozlar ro'yxati."""
 import csv
 import hmac
 import io
@@ -8,24 +8,30 @@ import secrets
 import threading
 import time
 from collections import defaultdict, deque
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 
 from flask import Flask, Response, jsonify, redirect, render_template, request
 from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
 
-# Barabandagi chiptalar. Har bir aylantirish qolgan chiptalardan bittasini
-# tasodifiy oladi, ya'ni ehtimol sovg'alar soniga mos: 50/73, 20/73, 3/73.
-# Bu sonlar faqat baza birinchi marta yaratilganda o'qiladi.
+# Sovg'a chiptalari. 100% chegirma ketma-ket har 30 ishtirokchidan bittasiga tasodifiy
+# chiqadi; qolganlar 20% chegirma, vaucher va aromatdan qolgan soniga mos ehtimol bilan oladi.
+# Son oshirilsa, keyingi ishga tushishda yetishmagan chiptalar qo'shiladi (kamaytirish ta'sir qilmaydi).
+FREE_EVERY = 30
 PRIZES = {
     "discount20": {"title": "20% chegirma", "count": 50},
-    "aroma": {"title": "Avtomobil aromati", "count": 20},
+    "voucher": {"title": "35 000 so‘mlik vaucher", "count": 50},
+    "aroma": {"title": "Avtomobil aromati", "count": 100},
     "free": {"title": "100% chegirma", "count": 3},
 }
 TASHKENT = timezone(timedelta(hours=5))
 PLATE = re.compile(r"\d{2}(?:[A-Z]\d{3}[A-Z]{2}|\d{3}[A-Z]{3})")
 CYRILLIC = str.maketrans("АВЕКМНОРСТУХ", "ABEKMHOPCTYX")
 CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+
+# static/logo.svg yoki static/logo.png qo'yilsa, nom o'rnida logotip chiqadi.
+LOGO = next((n for n in ("logo.svg", "logo.png")
+             if os.path.exists(os.path.join(os.path.dirname(__file__), "static", n))), None)
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS entries (
@@ -37,6 +43,7 @@ CREATE TABLE IF NOT EXISTS entries (
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     redeemed_at TIMESTAMPTZ
 );
+ALTER TABLE entries ADD COLUMN IF NOT EXISTS insurance_note TEXT;
 CREATE TABLE IF NOT EXISTS tickets (
     id INT PRIMARY KEY,
     prize TEXT NOT NULL,
@@ -61,11 +68,13 @@ def init_db():
     with pool.connection() as db:
         db.execute("SELECT pg_advisory_xact_lock(73)")
         db.execute(SCHEMA)
-        if not db.execute("SELECT 1 FROM tickets LIMIT 1").fetchone():
-            names = [k for k, p in PRIZES.items() for _ in range(p["count"])]
-            with db.cursor() as cur:
-                cur.executemany("INSERT INTO tickets (id, prize) VALUES (%s, %s)",
-                                list(enumerate(names, 1)))
+        have = {r["prize"]: r["n"] for r in db.execute(
+            "SELECT prize, count(*) AS n FROM tickets GROUP BY prize")}
+        names = [k for k, p in PRIZES.items() for _ in range(p["count"] - have.get(k, 0))]
+        first = db.execute("SELECT coalesce(max(id), 0) + 1 AS id FROM tickets").fetchone()["id"]
+        with db.cursor() as cur:
+            cur.executemany("INSERT INTO tickets (id, prize) VALUES (%s, %s)",
+                            list(enumerate(names, first)))
 
 
 init_db()
@@ -131,6 +140,15 @@ def remaining():
     return {k: left.get(k, 0) for k in PRIZES}
 
 
+def parse_date(text):
+    for fmt in ("%d.%m.%Y", "%d/%m/%Y", "%d-%m-%Y", "%Y-%m-%d", "%d.%m.%y"):
+        try:
+            return datetime.strptime(text, fmt).date()
+        except ValueError:
+            pass
+    return None
+
+
 def clean(data):
     """Formani tekshiradi: (qiymatlar, xatolar)."""
     errors = {}
@@ -144,31 +162,38 @@ def clean(data):
     if not PLATE.fullmatch(plate) or not plate.isascii():
         errors["plate"] = "Avtoraqamni to‘liq kiriting: 01 A 123 BC yoki 01 123 ABC"
 
-    end = None
+    # Mijoz muddatni o'z so'zi bilan yozadi; aniq sana bo'lsa, saralash uchun alohida ham saqlanadi.
+    note, end = None, None
     if data.get("uninsured") is not True:
-        today = datetime.now(TASHKENT).date()
-        try:
-            end = date.fromisoformat(str(data.get("insurance_end") or ""))
-            if not today - timedelta(days=3653) <= end <= today + timedelta(days=1100):
-                raise ValueError
-        except ValueError:
-            errors["insurance_end"] = "Sug‘urta tugaydigan sanani tekshiring"
-    if data.get("consent") is not True:
-        errors["consent"] = "Davom etish uchun rozilik bering"
-    return {"phone": phone, "plate": plate, "insurance_end": end}, errors
+        note = " ".join(str(data.get("insurance_end") or "").replace("\0", "").split())[:100]
+        end = parse_date(note)
+    return {"phone": phone, "plate": plate, "insurance_end": end, "insurance_note": note}, errors
 
 
 class SoldOut(Exception):
     pass
 
 
+def free_turn(db):
+    """Shu ishtirokchiga 100% chegirma tushadimi: 30 talik guruhda har kimning imkoni 1/30."""
+    given = db.execute("SELECT count(*) AS n FROM tickets WHERE entry_id IS NOT NULL").fetchone()["n"]
+    place = given % FREE_EVERY
+    group = db.execute("SELECT prize FROM tickets WHERE entry_id IS NOT NULL "
+                       "ORDER BY entry_id DESC LIMIT %s", (place,)).fetchall()
+    if any(r["prize"] == "free" for r in group):
+        return False
+    return secrets.randbelow(FREE_EVERY - place) == 0
+
+
 def draw(entry):
     """Ishtirokchini yozadi va chipta beradi; ikkalasi bitta tranzaksiyada."""
     code = "YY-" + "".join(secrets.choice(CODE_CHARS) for _ in range(6))
     with pool.connection() as db:
+        # Navbat: 30 talik guruhni to'g'ri sanash uchun chiptalar birma-bir beriladi.
+        db.execute("SELECT pg_advisory_xact_lock(74)")
         row = db.execute(
-            "INSERT INTO entries (phone, plate, insurance_end, code) "
-            "VALUES (%(phone)s, %(plate)s, %(insurance_end)s, %(code)s) "
+            "INSERT INTO entries (phone, plate, insurance_end, insurance_note, code) "
+            "VALUES (%(phone)s, %(plate)s, %(insurance_end)s, %(insurance_note)s, %(code)s) "
             "ON CONFLICT DO NOTHING RETURNING id", {**entry, "code": code}).fetchone()
         if not row:
             return db.execute(
@@ -177,8 +202,8 @@ def draw(entry):
         ticket = db.execute(
             "UPDATE tickets SET entry_id = %s WHERE id = ("
             "  SELECT id FROM tickets WHERE entry_id IS NULL "
-            "  ORDER BY random() LIMIT 1 FOR UPDATE SKIP LOCKED"
-            ") RETURNING prize", (row["id"],)).fetchone()
+            "  ORDER BY (prize = 'free') = %s DESC, random() LIMIT 1"
+            ") RETURNING prize", (row["id"], free_turn(db))).fetchone()
         if not ticket:
             raise SoldOut  # tranzaksiya bekor bo'ladi, ma'lumot saqlanmaydi
         return {"prize": ticket["prize"], "code": code}
@@ -187,8 +212,8 @@ def draw(entry):
 @app.get("/")
 def index():
     return render_template(
-        "index.html", prizes=PRIZES, left=remaining(),
-        brand=os.environ.get("BRAND_NAME", "Avtosug‘urta"),
+        "index.html", prizes=PRIZES, left=remaining(), logo=LOGO,
+        brand=os.environ.get("BRAND_NAME", "TEXNOSET"),
         contact=os.environ.get("CONTACT_PHONE", ""))
 
 
@@ -237,7 +262,20 @@ def leads():
 @app.get("/admin")
 def admin():
     return admin_denied() or render_template(
-        "admin.html", rows=leads(), prizes=PRIZES, left=remaining())
+        "admin.html", rows=leads(), ends=ends, prizes=PRIZES, left=remaining())
+
+
+def ends(row):
+    """Bo'sh matn: mijoz yozmagan; NULL: hozir sug'urtasi yo'q."""
+    if row["insurance_note"] == "":
+        return "yozmagan"
+    return row["insurance_note"] or row["insurance_end"] or "sug'urtasi yo'q"
+
+
+def cell(value):
+    """Mijoz yozgan matn Excel'da formula bo'lib ishlab ketmasin."""
+    text = str(value)
+    return "'" + text if text[:1] in "=+-@" else text
 
 
 @app.get("/admin/mijozlar.csv")
@@ -249,7 +287,7 @@ def export():
     writer = csv.writer(out, delimiter=";")
     writer.writerow(["Telefon", "Avtoraqam", "Sug'urta tugashi", "Sovg'a", "Kod", "Sana", "Berildi"])
     for r in leads():
-        writer.writerow([r["phone"], r["plate"], r["insurance_end"] or "sug'urtasi yo'q",
+        writer.writerow([r["phone"], r["plate"], cell(ends(r)),
                          PRIZES[r["prize"]]["title"], r["code"],
                          r["created_local"].strftime("%Y-%m-%d %H:%M"), "ha" if r["redeemed_at"] else ""])
     return Response("\ufeff" + out.getvalue(), mimetype="text/csv",

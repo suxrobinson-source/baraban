@@ -3,32 +3,136 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Barabanni aylantiring | {{ brand }}</title>
-<meta name="description" content="Avtosug‘urtaga 20% yoki 100% chegirma yoki avtomobil aromatini yutib oling. Ishtirok bepul.">
-<meta name="theme-color" content="#0b3b2e">
-<link rel="icon" href="data:,">
+<title>Sovg‘a qutisini oching | {{ brand }}</title>
+<meta name="description" content="Avtosug‘urtaga 100% gacha chegirma, 35 000 so‘mlik vaucher yoki avtomobil aromatini yutib oling. Ishtirok bepul.">
+<meta name="theme-color" content="#0a7a4a">
+<link rel="icon" href="{{ "/static/" ~ logo if logo else "data:," }}">
 <link rel="stylesheet" href="/static/style.css">
 </head>
-<body>
+<body data-brand="{{ brand }}" data-contact="{{ contact }}" data-logo="{{ "/static/" ~ logo if logo }}">
 {% set total = left.values()|sum %}
-<header><strong>{{ brand }}</strong>{% if contact %}<a href="tel:{{ contact|replace(' ', '') }}">{{ contact }}</a>{% endif %}</header>
+<svg class="sprites" width="0" height="0" aria-hidden="true"><defs>
+  <linearGradient id="g-fir"><stop offset="0" stop-color="#0f5a40"/><stop offset=".38" stop-color="#3fb684"/><stop offset="1" stop-color="#0a4430"/></linearGradient>
+  <linearGradient id="g-wood"><stop offset="0" stop-color="#5a3214"/><stop offset=".4" stop-color="#a9713f"/><stop offset="1" stop-color="#4a270e"/></linearGradient>
+  <radialGradient id="g-gold" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff3c4"/><stop offset=".45" stop-color="#ffcf5a"/><stop offset="1" stop-color="#b9780f"/></radialGradient>
+  <radialGradient id="g-ball" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ffb3ab"/><stop offset=".45" stop-color="#ea3d41"/><stop offset="1" stop-color="#8a1015"/></radialGradient>
+  <linearGradient id="g-paper" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#d5e3dc"/></linearGradient>
+  <symbol id="tree" viewBox="0 0 200 300">
+    <path d="M86 240H114V288Q100 296 86 288Z" fill="url(#g-wood)"/>
+    <path d="M100 128L188 236Q100 278 12 236Z" fill="url(#g-fir)"/>
+    <path d="M42 200Q100 226 158 200L166 209Q100 240 34 209Z" fill="#06291d" opacity=".35"/>
+    <path d="M100 76L170 178Q100 214 30 178Z" fill="url(#g-fir)"/>
+    <path d="M56 140Q100 162 144 140L151 150Q100 176 49 150Z" fill="#06291d" opacity=".35"/>
+    <path d="M100 26L150 116Q100 146 50 116Z" fill="url(#g-fir)"/>
+    <g fill="url(#g-ball)"><circle cx="78" cy="106" r="9"/><circle cx="136" cy="164" r="10"/><circle cx="62" cy="222" r="11"/></g>
+    <g fill="url(#g-gold)"><circle cx="120" cy="84" r="8"/><circle cx="78" cy="174" r="10"/><circle cx="134" cy="232" r="11"/>
+    <path d="M100 2L107 20L126 21L111 33L116 51L100 41L84 51L89 33L74 21L93 20Z"/></g>
+  </symbol>
+  <symbol id="bow" viewBox="0 0 200 120">
+    <path d="M100 116C50 112 4 78 18 34C28 2 84 14 100 116Z" fill="url(#g-gold)"/><path d="M92 100C62 92 34 70 38 46C42 28 76 48 92 100Z" fill="#8f5a08"/>
+    <path d="M100 116C150 112 196 78 182 34C172 2 116 14 100 116Z" fill="url(#g-gold)"/><path d="M108 100C138 92 166 70 162 46C158 28 124 48 108 100Z" fill="#8f5a08"/>
+    <ellipse cx="100" cy="104" rx="19" ry="15" fill="url(#g-gold)"/>
+  </symbol>
+  <symbol id="i-free" viewBox="0 0 120 120">
+    <ellipse cx="62" cy="99" rx="54" ry="6" opacity=".18"/>
+    <path d="M6 80Q6 65 21 62L37 58L51 41Q54 37 60 37H81Q87 37 91 42L103 58Q116 61 116 75V84Q116 90 110 90H12Q6 90 6 84Z" fill="url(#g-gold)"/>
+    <path d="M6 78H116V84Q116 90 110 90H12Q6 90 6 84Z" fill="#b9780f" opacity=".55"/>
+    <path d="M46 58L56 45Q57 43 60 43H69V58ZM74 58V43H80Q84 43 86 46L95 58Z" fill="#0d3b2a"/><path d="M50 56L59 45H64L55 56Z" fill="#fff" opacity=".35"/>
+    <path d="M22 65L44 61" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".7"/><rect x="107" y="67" width="8" height="7" rx="3" fill="#fff"/>
+    <g fill="#1b2b24"><circle cx="33" cy="89" r="12"/><circle cx="91" cy="89" r="12"/></g><g fill="#dfe8e3"><circle cx="33" cy="89" r="5.5"/><circle cx="91" cy="89" r="5.5"/></g>
+    <path d="M27 6Q37 13 49 12Q51 37 27 48Q3 37 5 12Q17 13 27 6Z" fill="url(#g-fir)" stroke="#fff" stroke-width="3"/><path d="M17 27L25 35L38 20" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="i-voucher" viewBox="0 0 120 120">
+    <g transform="rotate(-10 60 60)"><path d="M10 38H110V54A9 9 0 0 0 110 72V90H10V72A9 9 0 0 0 10 54Z" fill="#8f5a08"/>
+    <path d="M10 31H110V47A9 9 0 0 0 110 65V83H10V65A9 9 0 0 0 10 47Z" fill="url(#g-gold)"/><path d="M80 36V79" stroke="#8f5a08" stroke-width="4" stroke-dasharray="6 6"/>
+    <path d="M24 49H66M24 65H54" stroke="#6b3f00" stroke-width="7" stroke-linecap="round"/></g>
+  </symbol>
+  <symbol id="i-aroma" viewBox="0 0 120 120">
+    <path d="M60 24C46 14 52 2 62 4C72 6 70 16 60 24" fill="none" stroke="#ffcf5a" stroke-width="4"/>
+    <path d="M64 24L84 54H75L94 80H83L102 106H26L45 80H34L53 54H44Z" fill="#06392a"/>
+    <path d="M58 20L78 50H69L88 76H77L96 102H20L39 76H28L47 50H38Z" fill="url(#g-fir)"/><circle cx="58" cy="32" r="4" fill="#06392a"/>
+    <path d="M40 90Q49 82 58 90T76 90" fill="none" stroke="#e9fff5" stroke-width="5" stroke-linecap="round"/>
+  </symbol>
+</defs></svg>
+<header><span class="brand">{% if logo %}<img src="/static/{{ logo }}" alt="">{% endif %}<strong>{{ brand }}</strong></span>{% if contact %}<a href="tel:{{ contact|replace(' ', '') }}">{{ contact }}</a>{% endif %}</header>
+{% if total %}
+<section class="story" id="story">
+  <div class="stage">
+    <canvas id="snow" aria-hidden="true"></canvas>
+    <svg class="fir fl" aria-hidden="true"><use href="#tree"/></svg>
+    <svg class="fir fr" aria-hidden="true"><use href="#tree"/></svg>
+    <div class="say one" id="say1">
+      <h1>
+        {% if left.free %}<span class="mid">{{ left.free }} ta</span> <span class="mid">avtosug‘urta</span> <span class="huge">BEPUL</span>
+        {% elif left.discount20 %}<span class="mid">Avtosug‘urtaga</span> <span class="huge">20%</span> <span class="mid">chegirma</span>
+        {% else %}<span class="mid">Har bir</span> <span class="mid">qutida</span> <span class="huge">sovg‘a</span>{% endif %}
+      </h1>
+      <p><strong>{{ brand }} 6 yildan buyon siz bilan!</strong> Qutini oching, ichidagi sovg‘a sizniki. Bo‘sh quti yo‘q.</p>
+    </div>
+    <div class="say two" id="say2">
+      <h2><span class="ten">6</span> yildan buyon siz bilan</h2>
+      <p>Shu munosabat bilan sovg‘a ulashyapmiz va siz bilan tanishmoqchimiz. Sug‘urtangiz tugashidan oldin eslatamiz va yangisini olishga yordam beramiz.</p>
+    </div>
+    <svg class="peek" id="peek" viewBox="0 0 300 150" aria-hidden="true">
+      <use href="#bow" x="80" y="0" width="140" height="84"/>
+      <rect x="10" y="78" width="280" height="90" rx="12" fill="url(#g-paper)"/>
+      <path d="M126 78H174V150H126Z" fill="#feb81c"/>
+    </svg>
+    <button class="cue" id="cue" type="button"><span>Sovg‘amni olish</span>
+      <svg viewBox="0 0 40 46" aria-hidden="true"><path d="M6 6L20 19L34 6M6 24L20 37L34 24" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  </div>
+</section>
+{% endif %}
 <main>
   <section class="intro">
-    <h1>Barabanni aylantiring, avtosug‘urtaga chegirma oling</h1>
-    <p>Yangi yil aksiyasi. Ishtirok bepul, har bir aylantirishda sovg‘a bor.</p>
+    <h2 class="title">Qutini oching, sovg‘angizni oling</h2>
+    <p>Ishtirok bepul. Quti ichida shulardan biri bor:</p>
   </section>
 
-  <section class="wheel" id="wheel" aria-label="Sovg‘alar barabani">
-    <svg viewBox="-210 -210 420 420" aria-hidden="true">
-      <circle r="206" fill="#ffd36b"/>
-      <g id="disc"></g>
-      <circle r="34" fill="#0b3b2e" stroke="#ffd36b" stroke-width="8"/>
-      <path d="M-20-208H20L0-164Z" fill="#fff" stroke="#0b3b2e" stroke-width="5" stroke-linejoin="round"/>
-    </svg>
+  <ul class="cards" aria-label="Sovg‘alar">
+    {% set discounts = left.free + left.discount20 %}
+    <li {% if not discounts %}class="gone"{% endif %}>
+      <svg aria-hidden="true"><use href="#i-free"/></svg>
+      <b>{{ "100%" if left.free else "Chegirma" }}</b>
+      <span>{{ "gacha chegirma" if left.free else "avtosug‘urta uchun" }}</span>
+      <em>{% if discounts %}{{ discounts }} ta qoldi{% else %}tugadi{% endif %}</em>
+    </li>
+    <li {% if not left.voucher %}class="gone"{% endif %}>
+      <svg aria-hidden="true"><use href="#i-voucher"/></svg>
+      <b>35 000</b>
+      <span>so‘mlik vaucher</span>
+      <em>{% if left.voucher %}{{ left.voucher }} ta qoldi{% else %}tugadi{% endif %}</em>
+    </li>
+    <li {% if not left.aroma %}class="gone"{% endif %}>
+      <svg aria-hidden="true"><use href="#i-aroma"/></svg>
+      <b>Aromat</b>
+      <span>mashinangiz uchun</span>
+      <em>{% if left.aroma %}{{ left.aroma }} ta qoldi{% else %}tugadi{% endif %}</em>
+    </li>
+  </ul>
+
+  <section class="gift" id="gift">
+    <button id="box" type="button" aria-label="Sovg‘a qutisini ochish" {% if not total %}disabled{% endif %}>
+      <span class="scene" aria-hidden="true">
+        <span class="floor"></span>
+        <svg class="tree t1"><use href="#tree"/></svg>
+        <svg class="tree t2"><use href="#tree"/></svg>
+        <span class="cube" id="cube">
+          <i class="f bottom"></i><i class="f back"></i><i class="f left"></i><i class="f right"></i>
+          <span class="card"><span class="side q">?</span><span class="side p"><b id="card-big"></b><small id="card-small"></small></span></span>
+          <i class="f front">{% if logo %}<img src="/static/{{ logo }}" alt="">{% endif %}</i>
+          <span class="lid"><i class="l top"></i><i class="l back"></i><i class="l left"></i><i class="l right"></i><i class="l front"></i>
+            <svg class="bow"><use href="#bow"/></svg><svg class="bow cross"><use href="#bow"/></svg></span>
+        </span>
+      </span>
+    </button>
+    <p id="hint" role="status">{% if total %}Qutining ustiga bosing{% endif %}</p>
   </section>
 
-  <section class="panel">
-    <form id="form" novalidate {% if not total %}hidden{% endif %}>
+  <section class="panel" id="panel" {% if total %}hidden{% endif %}>
+    <form id="form" novalidate hidden>
+      <h2 id="congrats" tabindex="-1">Tabriklaymiz, sizga sovg‘a chiqdi!</h2>
+      <p class="lead">Qaysi sovg‘a ekanini bilish uchun telefon va avtomobil raqamingizni kiriting.</p>
       <label for="phone">Telefon raqamingiz</label>
       <div class="phone"><span>+998</span><input id="phone" name="phone" type="tel" inputmode="numeric" autocomplete="tel-national" placeholder="90 123 45 67" aria-describedby="e-phone"></div>
       <p class="error" id="e-phone"></p>
@@ -37,15 +141,12 @@
       <div class="plate"><input id="plate" name="plate" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="01 A 123 BC" aria-describedby="e-plate"><span aria-hidden="true">UZ</span></div>
       <p class="error" id="e-plate"></p>
 
-      <label for="insurance_end">Sug‘urtangiz qachon tugaydi?</label>
-      <input id="insurance_end" name="insurance_end" type="date" aria-describedby="e-insurance_end">
-      <p class="error" id="e-insurance_end"></p>
+      <label for="insurance_end">Sug‘urtangiz qachon tugaydi? <small>(ixtiyoriy)</small></label>
+      <input id="insurance_end" name="insurance_end" type="text" maxlength="100" autocomplete="off" placeholder="15.02.2027 yoki mart oyida">
+      <p class="tip">Chegirma va vaucher dekabr–fevral oylarida tugaydigan sug‘urtalar uchun.</p>
       <label class="check"><input id="uninsured" type="checkbox"><span>Hozir sug‘urtam yo‘q</span></label>
 
-      <label class="check"><input id="consent" type="checkbox" aria-describedby="e-consent"><span>Sovg‘a va sug‘urta bo‘yicha bog‘lanish uchun ma’lumotlarim saqlanishiga roziman</span></label>
-      <p class="error" id="e-consent"></p>
-
-      <button id="submit">Barabanni aylantirish</button>
+      <button id="submit" class="main">Sovg‘amni ko‘rish</button>
       <p class="error" id="e-form" role="alert"></p>
     </form>
 
@@ -53,9 +154,11 @@
       <p>Tabriklaymiz! Sizning sovg‘angiz:</p>
       <h2 id="prize"></h2>
       <p id="note"></p>
-      <p>Sovg‘a kodi</p>
-      <p class="code" id="code"></p>
-      <p>Kodni skrinshot qilib saqlang. Operatorimiz siz bilan bog‘lanadi.{% if contact %} Savol bo‘lsa: <a href="tel:{{ contact|replace(' ', '') }}">{{ contact }}</a>{% endif %}</p>
+      <p class="code"><span>Sovg‘a kodi</span><b id="code"></b></p>
+      <button id="save" class="main" type="button">Rasmga saqlash</button>
+      <p id="save-hint">Yoki ekranni skrinshot qiling. Operatorimiz siz bilan bog‘lanadi.</p>
+      <img id="ticket" alt="Sovg‘a kodingiz yozilgan rasm" hidden>
+      {% if contact %}<p>Savol bo‘lsa: <a href="tel:{{ contact|replace(' ', '') }}">{{ contact }}</a></p>{% endif %}
     </div>
 
     <div id="soldout" {% if total %}hidden{% endif %}>
@@ -65,18 +168,19 @@
   </section>
 
   <section class="info">
-    <h2>Barabanda qolgan sovg‘alar</h2>
-    <ul class="prizes">
-      {% for key, p in prizes.items() %}<li><span>{{ p.title }}</span><b>{{ left[key] }} / {{ p.count }}</b></li>{% endfor %}
-    </ul>
     <h2>Qoidalar</h2>
     <ul>
       <li>Bitta telefon raqami va bitta avtomobil bir marta ishtirok etadi.</li>
-      <li>Sovg‘a qolganlari orasidan tasodifiy tanlanadi. Qaysi sovg‘a ko‘proq qolgan bo‘lsa, uning chiqish ehtimoli shuncha yuqori.</li>
-      <li>Chegirma aylantirishda kiritilgan avtomobilning avtosug‘urtasiga beriladi. 100% chegirmada polis bepul.</li>
+      <li>100% chegirma har 30 ishtirokchidan bittasiga tasodifiy chiqadi, ular tugaguncha.</li>
+      <li>Boshqa sovg‘alar ham tasodifiy: qaysi biri ko‘proq qolgan bo‘lsa, chiqish ehtimoli shuncha yuqori.</li>
+      <li>Qolgan sovg‘alar: {{ left.free }} ta 100% chegirma, {{ left.discount20 }} ta 20% chegirma, {{ left.voucher }} ta 35 000 so‘mlik vaucher, {{ left.aroma }} ta aromat.</li>
+      <li>Chegirma va vaucher formada kiritilgan avtomobilning avtosug‘urtasiga beriladi.</li>
+      <li>Chegirma va vaucher muddati dekabr, yanvar yoki fevral oyida tugaydigan sug‘urtalar uchun ishlaydi.</li>
+      <li>Vaucher faqat avtosug‘urta xarid qilinganda ishlaydi: polis narxidan 35 000 so‘m chegiriladi. Naqd pulga almashtirilmaydi.</li>
+      <li>100% chegirma faqat 1 yillik cheklangan avtosug‘urtaga amal qiladi (polisga ismi yozilgan haydovchilar uchun).</li>
+      <li>Yuk avtomobiliga 100% chegirma chiqsa, polis narxining 160 000 so‘m qismi qoplab beriladi, qolganini mijoz to‘laydi.</li>
       <li>Sovg‘ani olishda telefon raqami va avtomobil hujjati tekshiriladi.</li>
       <li>Sovg‘a uchun oldindan to‘lov, karta raqami yoki SMS kod so‘ralmaydi.</li>
-      <li>Ma’lumotlaringizni o‘chirishni istalgan payt so‘rashingiz mumkin.</li>
     </ul>
     <p class="small">Aksiya Instagram, Facebook yoki Meta tomonidan homiylik qilinmaydi.</p>
   </section>

@@ -2,11 +2,13 @@
 import csv
 import hmac
 import io
+import json
 import os
 import re
 import secrets
 import threading
 import time
+import urllib.request
 from collections import defaultdict, deque
 from datetime import datetime, timedelta, timezone
 
@@ -44,6 +46,7 @@ CREATE TABLE IF NOT EXISTS entries (
     redeemed_at TIMESTAMPTZ
 );
 ALTER TABLE entries ADD COLUMN IF NOT EXISTS insurance_note TEXT;
+ALTER TABLE entries ADD COLUMN IF NOT EXISTS notified_at TIMESTAMPTZ;
 CREATE TABLE IF NOT EXISTS tickets (
     id INT PRIMARY KEY,
     prize TEXT NOT NULL,
@@ -233,6 +236,7 @@ def spin():
         return jsonify(error="Barcha sovg‘alar tarqatib bo‘lindi.", sold_out=True), 410
     if not result:
         return jsonify(error="Bu telefon yoki avtoraqam bilan allaqachon ishtirok etilgan."), 409
+    new_lead.set()
     return jsonify(prize=result["prize"], title=PRIZES[result["prize"]]["title"], code=result["code"])
 
 
@@ -305,3 +309,58 @@ def redeem(entry_id):
         db.execute("UPDATE entries SET redeemed_at = CASE WHEN redeemed_at IS NULL "
                    "THEN now() END WHERE id = %s", (entry_id,))
     return redirect("/admin", 303)
+
+
+# Telegram: har bir yangi mijoz haqida egasiga xabar. Mijoz javobni kutib qolmasligi uchun
+# alohida oqimda yuboriladi; yuborilmagani bazada belgilanmay qoladi va keyinroq qayta uriniladi.
+new_lead = threading.Event()
+
+
+def telegram_send(text):
+    # Token manzil ichida, shuning uchun xatolar jurnaliga manzilni yozmaymiz.
+    req = urllib.request.Request(
+        f"https://api.telegram.org/bot{os.environ['TELEGRAM_BOT_TOKEN'].strip()}/sendMessage",
+        data=json.dumps({"chat_id": os.environ["TELEGRAM_CHAT_ID"].strip(), "text": text}).encode(),
+        headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=10):
+        pass
+
+
+def lead_text(row):
+    return (f"Yangi mijoz №{row['id']}\n\n"
+            f"Telefon: +{row['phone']}\n"
+            f"Avtoraqam: {row['plate']}\n"
+            f"Sug'urta tugashi: {ends(row)}\n"
+            f"Sovg'a: {PRIZES[row['prize']]['title']}\n"
+            f"Kod: {row['code']}\n"
+            f"Vaqti: {row['created_local']:%d.%m.%Y %H:%M}")
+
+
+def notify_next():
+    """Navbatdagi bitta mijozni yuboradi; navbat bo'sh bo'lsa False."""
+    with pool.connection() as db:
+        row = db.execute(
+            "SELECT e.*, t.prize, e.created_at AT TIME ZONE 'Asia/Tashkent' AS created_local "
+            "FROM entries e JOIN tickets t ON t.entry_id = e.id WHERE e.notified_at IS NULL "
+            "ORDER BY e.id LIMIT 1 FOR UPDATE OF e SKIP LOCKED").fetchone()
+        if not row:
+            return False
+        telegram_send(lead_text(row))
+        db.execute("UPDATE entries SET notified_at = now() WHERE id = %s", (row["id"],))
+        return True
+
+
+def notify_loop():
+    while True:
+        new_lead.wait(60)
+        new_lead.clear()
+        try:
+            while notify_next():
+                time.sleep(1)  # Telegram bitta chatga sekundiga 1 xabar tavsiya qiladi
+        except Exception as e:
+            print(f"Telegram xabari ketmadi: {type(e).__name__} {getattr(e, 'code', '')}", flush=True)
+            time.sleep(30)
+
+
+if os.environ.get("TELEGRAM_BOT_TOKEN") and os.environ.get("TELEGRAM_CHAT_ID"):
+    threading.Thread(target=notify_loop, daemon=True).start()

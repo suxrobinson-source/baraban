@@ -15,6 +15,8 @@ Mijoz 3D qutini ochadi, telefon va avtoraqamini kiritadi, sovg'asini ko'radi va 
 | `ADMIN_PASSWORD` | Admin paroli, uzun va takrorlanmas bo'lsin |
 | `BRAND_NAME` | Biznesingiz nomi |
 | `CONTACT_PHONE` | Aloqa raqami, masalan `+998 90 123 45 67` |
+| `TELEGRAM_BOT_TOKEN` | @BotFather bergan token. Kodga yozmang, repozitoriy ochiq |
+| `TELEGRAM_CHAT_ID` | Yangi mijozlar haqida xabar boradigan Telegram ID (raqam). Avval botda Start bosing |
 
 ## Brend
 

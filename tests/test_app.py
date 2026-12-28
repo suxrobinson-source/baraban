@@ -1,3 +1,4 @@
+import json
 import os
 import sys
 import tempfile
@@ -5,6 +6,7 @@ import unittest
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from unittest.mock import patch
 
 import psycopg
 from psycopg.conninfo import make_conninfo
@@ -137,6 +139,28 @@ class SiteTest(unittest.TestCase):
         self.assertEqual(c.post(url, auth=ok).status_code, 403)
         self.assertEqual(c.post(url, auth=ok, headers={"Sec-Fetch-Site": "same-origin"}).status_code, 303)
         self.assertIsNotNone(site.leads()[0]["redeemed_at"])
+
+    def test_telegram_sends_each_lead_once_and_retries(self):
+        spin(body(1, insurance_end="fevral <b>"))
+        spin(body(2))
+        sent = []
+        with patch.object(site, "telegram_send", side_effect=OSError):
+            self.assertRaises(OSError, site.notify_next)
+        with patch.object(site, "telegram_send", side_effect=sent.append):
+            while site.notify_next():
+                pass
+        self.assertEqual(len(sent), 2)
+        for part in ("+998900000001", "01A001BC", "fevral <b>", "YY-"):
+            self.assertIn(part, sent[0])
+        self.assertIn("+998900000002", sent[1])
+
+    def test_telegram_request(self):
+        env = {"TELEGRAM_BOT_TOKEN": "1:sinov", "TELEGRAM_CHAT_ID": "42"}
+        with patch.dict(os.environ, env), patch("urllib.request.urlopen") as call:
+            site.telegram_send("salom")
+        req = call.call_args[0][0]
+        self.assertEqual(req.full_url, "https://api.telegram.org/bot1:sinov/sendMessage")
+        self.assertEqual(json.loads(req.data), {"chat_id": "42", "text": "salom"})
 
     def test_https_redirect(self):
         r = site.app.test_client().get("/", headers={"X-Forwarded-Proto": "http"})

@@ -7,7 +7,7 @@ const NOTE = {
   free: "1 yillik cheklangan polis bepul. Yuk mashinasida 160 000 so‘mdan ortig‘i sizdan.",
   discount20: "Avtosug‘urta polisini 20% arzonroq olasiz.",
   voucher: "Avtosug‘urta xarid qilsangiz, 35 000 so‘m chegiriladi. Naqd pulga almashtirilmaydi.",
-  aroma: "Avtomobilingiz uchun xushbo‘y aromat.",
+  aroma: "Avtomobilingiz uchun bepul xushbo‘ylantiruvchi aromat.",
 };
 const wait = (ms) => new Promise((r) => setTimeout(r, calm ? 0 : ms));
 let won = null; // server bergan sovg'a

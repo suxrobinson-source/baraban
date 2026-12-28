@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Barabanni aylantiring | {{ brand }}</title>
+<meta name="description" content="Avtosug‘urtaga 20% yoki 100% chegirma yoki avtomobil aromatini yutib oling. Ishtirok bepul.">
+<meta name="theme-color" content="#0b3b2e">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+{% set total = left.values()|sum %}
+<header><strong>{{ brand }}</strong>{% if contact %}<a href="tel:{{ contact|replace(' ', '') }}">{{ contact }}</a>{% endif %}</header>
+<main>
+  <section class="intro">
+    <h1>Barabanni aylantiring, avtosug‘urtaga chegirma oling</h1>
+    <p>Yangi yil aksiyasi. Ishtirok bepul, har bir aylantirishda sovg‘a bor.</p>
+  </section>
+
+  <section class="wheel" id="wheel" aria-label="Sovg‘alar barabani">
+    <svg viewBox="-210 -210 420 420" aria-hidden="true">
+      <circle r="206" fill="#ffd36b"/>
+      <g id="disc"></g>
+      <circle r="34" fill="#0b3b2e" stroke="#ffd36b" stroke-width="8"/>
+      <path d="M-20-208H20L0-164Z" fill="#fff" stroke="#0b3b2e" stroke-width="5" stroke-linejoin="round"/>
+    </svg>
+  </section>
+
+  <section class="panel">
+    <form id="form" novalidate {% if not total %}hidden{% endif %}>
+      <label for="phone">Telefon raqamingiz</label>
+      <div class="phone"><span>+998</span><input id="phone" name="phone" type="tel" inputmode="numeric" autocomplete="tel-national" placeholder="90 123 45 67" aria-describedby="e-phone"></div>
+      <p class="error" id="e-phone"></p>
+
+      <label for="plate">Avtoraqam</label>
+      <div class="plate"><input id="plate" name="plate" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="01 A 123 BC" aria-describedby="e-plate"><span aria-hidden="true">UZ</span></div>
+      <p class="error" id="e-plate"></p>
+
+      <label for="insurance_end">Sug‘urtangiz qachon tugaydi?</label>
+      <input id="insurance_end" name="insurance_end" type="date" aria-describedby="e-insurance_end">
+      <p class="error" id="e-insurance_end"></p>
+      <label class="check"><input id="uninsured" type="checkbox"><span>Hozir sug‘urtam yo‘q</span></label>
+
+      <label class="check"><input id="consent" type="checkbox" aria-describedby="e-consent"><span>Sovg‘a va sug‘urta bo‘yicha bog‘lanish uchun ma’lumotlarim saqlanishiga roziman</span></label>
+      <p class="error" id="e-consent"></p>
+
+      <button id="submit">Barabanni aylantirish</button>
+      <p class="error" id="e-form" role="alert"></p>
+    </form>
+
+    <div id="result" tabindex="-1" hidden>
+      <p>Tabriklaymiz! Sizning sovg‘angiz:</p>
+      <h2 id="prize"></h2>
+      <p id="note"></p>
+      <p>Sovg‘a kodi</p>
+      <p class="code" id="code"></p>
+      <p>Kodni skrinshot qilib saqlang. Operatorimiz siz bilan bog‘lanadi.{% if contact %} Savol bo‘lsa: <a href="tel:{{ contact|replace(' ', '') }}">{{ contact }}</a>{% endif %}</p>
+    </div>
+
+    <div id="soldout" {% if total %}hidden{% endif %}>
+      <h2>Barcha sovg‘alar tarqatib bo‘lindi</h2>
+      <p>Qiziqishingiz uchun rahmat.{% if contact %} Avtosug‘urta bo‘yicha qo‘ng‘iroq qiling: <a href="tel:{{ contact|replace(' ', '') }}">{{ contact }}</a>{% endif %}</p>
+    </div>
+  </section>
+
+  <section class="info">
+    <h2>Barabanda qolgan sovg‘alar</h2>
+    <ul class="prizes">
+      {% for key, p in prizes.items() %}<li><span>{{ p.title }}</span><b>{{ left[key] }} / {{ p.count }}</b></li>{% endfor %}
+    </ul>
+    <h2>Qoidalar</h2>
+    <ul>
+      <li>Bitta telefon raqami va bitta avtomobil bir marta ishtirok etadi.</li>
+      <li>Sovg‘a qolganlari orasidan tasodifiy tanlanadi. Qaysi sovg‘a ko‘proq qolgan bo‘lsa, uning chiqish ehtimoli shuncha yuqori.</li>
+      <li>Chegirma aylantirishda kiritilgan avtomobilning avtosug‘urtasiga beriladi. 100% chegirmada polis bepul.</li>
+      <li>Sovg‘ani olishda telefon raqami va avtomobil hujjati tekshiriladi.</li>
+      <li>Sovg‘a uchun oldindan to‘lov, karta raqami yoki SMS kod so‘ralmaydi.</li>
+      <li>Ma’lumotlaringizni o‘chirishni istalgan payt so‘rashingiz mumkin.</li>
+    </ul>
+    <p class="small">Aksiya Instagram, Facebook yoki Meta tomonidan homiylik qilinmaydi.</p>
+  </section>
+</main>
+<script src="/static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,106 @@
+import os
+import sys
+import tempfile
+import unittest
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import psycopg
+from psycopg.conninfo import make_conninfo
+
+sys.path.insert(0, str(Path(__file__).parent.parent))
+# TEST_DATABASE_URL berilsa, tayyor server ishlatiladi (tezroq); har bir jarayon o'z bazasini ochadi.
+server = None
+ADMIN_URL = os.environ.get("TEST_DATABASE_URL")
+if not ADMIN_URL:
+    import pixeltable_pgserver as pgserver
+    server = pgserver.get_server(Path(tempfile.mkdtemp()), cleanup_mode="delete")
+    ADMIN_URL = server.get_uri()
+DB_NAME = f"sinov_{os.getpid()}"
+with psycopg.connect(ADMIN_URL, autocommit=True) as admin_db:
+    admin_db.execute(f"CREATE DATABASE {DB_NAME}")
+os.environ["DATABASE_URL"] = make_conninfo(ADMIN_URL, dbname=DB_NAME)
+os.environ["ADMIN_PASSWORD"] = "test-parol"
+import app as site  # noqa: E402
+
+
+def tearDownModule():
+    site.pool.close()
+    with psycopg.connect(ADMIN_URL, autocommit=True) as db:
+        db.execute(f"DROP DATABASE {DB_NAME} WITH (FORCE)")
+    if server:
+        server.cleanup()
+
+
+def body(i, **extra):
+    return {"phone": f"90{i:07d}", "plate": f"01A{i:03d}BC",
+            "insurance_end": "2027-03-01", "consent": True, **extra}
+
+
+def spin(data, ip="1"):
+    return site.app.test_client().post("/api/spin", json=data, headers={"X-Forwarded-For": ip})
+
+
+class SiteTest(unittest.TestCase):
+    def setUp(self):
+        with site.pool.connection() as db:
+            db.execute("TRUNCATE tickets, entries")
+        site.init_db()
+        site.spin_limit.hits.clear()
+        site.login_limit.hits.clear()
+
+    def test_concurrent_draw_gives_exact_prizes(self):
+        with ThreadPoolExecutor(20) as ex:
+            res = list(ex.map(lambda i: spin(body(i), str(i)), range(100)))
+        self.assertEqual(Counter(r.status_code for r in res), {200: 73, 410: 27})
+        self.assertEqual(Counter(r.json["prize"] for r in res if r.status_code == 200),
+                         {"discount20": 50, "aroma": 20, "free": 3})
+        self.assertEqual(len(site.leads()), 73)
+        self.assertIn("tarqatib", site.app.test_client().get("/").text)
+
+    def test_one_spin_per_phone_and_plate(self):
+        first = spin(body(1))
+        self.assertEqual(spin(body(1)).json, first.json)
+        self.assertEqual(spin(body(1, plate="01A999BC")).status_code, 409)
+        self.assertEqual(spin(body(1, phone="901111111")).status_code, 409)
+        self.assertEqual(sum(site.remaining().values()), 72)
+
+    def test_same_person_double_click(self):
+        with ThreadPoolExecutor(10) as ex:
+            res = list(ex.map(lambda _: spin(body(1)), range(10)))
+        self.assertEqual(len({r.json["code"] for r in res}), 1)
+
+    def test_validation(self):
+        r = spin({"phone": "12", "plate": "XX", "insurance_end": "ertaga"})
+        self.assertEqual(r.status_code, 422)
+        self.assertEqual(set(r.json["errors"]), {"phone", "plate", "insurance_end", "consent"})
+        self.assertEqual(spin([1]).status_code, 400)
+        self.assertEqual(spin(body(2, plate="01 а 123 вс")).status_code, 200)
+        self.assertEqual(spin(body(3, plate="01 123 abc", phone="+998 90 555 44 33",
+                                   insurance_end="", uninsured=True)).status_code, 200)
+
+    def test_rate_limit(self):
+        codes = [spin({}, "9").status_code for _ in range(31)]
+        self.assertEqual(codes[-2:], [422, 429])
+
+    def test_admin(self):
+        c = site.app.test_client()
+        self.assertEqual(c.get("/admin").status_code, 401)
+        self.assertEqual(c.get("/admin/mijozlar.csv", auth=("a", "xato")).status_code, 401)
+        spin(body(5))
+        ok = ("admin", "test-parol")
+        self.assertIn("01A005BC", c.get("/admin", auth=ok).text)
+        self.assertIn("998900000005", c.get("/admin/mijozlar.csv", auth=ok).text)
+        url = f"/admin/berildi/{site.leads()[0]['id']}"
+        self.assertEqual(c.post(url, auth=ok).status_code, 403)
+        self.assertEqual(c.post(url, auth=ok, headers={"Sec-Fetch-Site": "same-origin"}).status_code, 303)
+        self.assertIsNotNone(site.leads()[0]["redeemed_at"])
+
+    def test_https_redirect(self):
+        r = site.app.test_client().get("/", headers={"X-Forwarded-Proto": "http"})
+        self.assertEqual((r.status_code, r.location), (301, "https://localhost/"))
+
+
+if __name__ == "__main__":
+    unittest.main()

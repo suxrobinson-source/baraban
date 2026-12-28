@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex"><title>Mijozlar</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/static/style.css"></head>
+<body class="admin">
+<h1>Mijozlar: {{ rows|length }}</h1>
+<p>Qolgan sovg‘alar: {% for k, p in prizes.items() %}{{ p.title }} {{ left[k] }}/{{ p.count }}{{ ", " if not loop.last }}{% endfor %}</p>
+<p><a href="/admin/mijozlar.csv">Excel uchun yuklab olish (CSV)</a></p>
+<div class="scroll"><table>
+<tr><th>Sug‘urta tugashi</th><th>Telefon</th><th>Avtoraqam</th><th>Sovg‘a</th><th>Kod</th><th>Ro‘yxatdan o‘tgan</th><th>Holat</th></tr>
+{% for r in rows %}<tr>
+<td>{{ r.insurance_end.strftime("%d.%m.%Y") if r.insurance_end else "sug‘urtasi yo‘q" }}</td>
+<td><a href="tel:+{{ r.phone }}">+{{ r.phone }}</a></td><td>{{ r.plate }}</td><td>{{ prizes[r.prize].title }}</td><td>{{ r.code }}</td>
+<td>{{ r.created_local.strftime("%d.%m.%Y %H:%M") }}</td>
+<td><form method="post" action="/admin/berildi/{{ r.id }}"><button>{{ "Berildi ✓" if r.redeemed_at else "Berildi deb belgilash" }}</button></form></td>
+</tr>{% else %}<tr><td colspan="7">Hali hech kim qatnashmadi.</td></tr>{% endfor %}
+</table></div></body></html>
